@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
 
 	"gopkg.in/yaml.v3"
 )
@@ -83,16 +82,18 @@ func (cfg *Config) AddContext(ctx Context) error {
 	return nil
 }
 
-func (cfg *Config) UpdateContext(ctx Context) error {
-	_, idx := cfg.FindContext(ctx.Name)
+// UpdateContext merges vars into the named context: existing keys are overwritten,
+// new keys are added, and variables not listed in vars are left unchanged.
+func (cfg *Config) UpdateContext(name string, vars map[string]string) error {
+	existing, idx := cfg.FindContext(name)
 	if idx == -1 {
-		return fmt.Errorf("context %q not found", ctx.Name)
+		return fmt.Errorf("context %q not found", name)
 	}
-
-	if !reflect.DeepEqual(cfg.Contexts[idx].Vars, ctx.Vars) {
-		cfg.AddContext(cfg.Contexts[idx])
-	} else {
-		cfg.Contexts[idx] = ctx
+	if existing.Vars == nil {
+		existing.Vars = make(map[string]string)
+	}
+	for k, v := range vars {
+		existing.Vars[k] = v
 	}
 	return nil
 }

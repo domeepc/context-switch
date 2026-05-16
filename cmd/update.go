@@ -1,29 +1,34 @@
-/*
-Copyright © 2026 NAME HERE <EMAIL ADDRESS>
-*/
 package cmd
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/domeepc/context-switch/internal/config"
 	"github.com/spf13/cobra"
 )
 
-// updateCmd represents the update command
 var updateCmd = &cobra.Command{
-	Use:   "update",
-	Short: "A brief description of your command",
-	Long: `A longer description that spans multiple lines and likely contains examples
-and usage of using your command. For example:
+	Use:   "update [name]",
+	Short: "Merge variables into an existing context",
+	Long: `Merge KEY=VALUE pairs from --var into a context's stored variables.
+Repeat --var for each variable you want to set in one run. Any key that already
+exists in the context is updated; any key that does not exist yet is added.
+Variables you do not mention are left unchanged.
 
-Cobra is a CLI library for Go that empowers applications.
-This application is a tool to generate the needed files
-to quickly create a Cobra application.`,
-	Args: cobra.ExactArgs(1),
+Provide the context name as an argument, or omit it to pick interactively.
+
+Examples:
+  context-switch update staging --var API_KEY=new --var REGION=us-east-1
+  context-switch update prod --var NEW_FEATURE_FLAG=1 --var LOG_LEVEL=debug
+  context-switch update --var DATABASE_URL=postgres://localhost/db`,
+	Args:              cobra.RangeArgs(0, 1),
+	ValidArgsFunction: completeOptionalContextName,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		name := args[0]
+		if len(varFlags) == 0 {
+			return fmt.Errorf("provide at least one --var KEY=VALUE")
+		}
 
 		vars := make(map[string]string, len(varFlags))
 		for _, kv := range varFlags {
@@ -39,12 +44,25 @@ to quickly create a Cobra application.`,
 			return fmt.Errorf("loading config: %w", err)
 		}
 
-		_, idx := cfg.FindContext(name)
-		if idx == -1 {
-			return fmt.Errorf("context %q not found", name)
+		var name string
+		if len(args) == 1 {
+			name = args[0]
+		} else {
+			if len(cfg.Contexts) == 0 {
+				fmt.Fprintln(os.Stderr, "No contexts defined. Use `context-switch add <name> --var KEY=VALUE` to add one.")
+				return nil
+			}
+			chosen, err := pickContext(cfg.Contexts)
+			if err != nil {
+				return err
+			}
+			if chosen == nil {
+				return nil
+			}
+			name = chosen.Name
 		}
 
-		if err := cfg.UpdateContext(config.Context{Name: name, Vars: vars}); err != nil {
+		if err := cfg.UpdateContext(name, vars); err != nil {
 			return err
 		}
 
@@ -58,16 +76,5 @@ to quickly create a Cobra application.`,
 }
 
 func init() {
-	rootCmd.AddCommand(updateCmd)
-	updateCmd.Flags().StringArrayVar(&varFlags, "var", nil, "KEY=VALUE pair to include in the context (repeatable)")
-
-	// Here you will define your flags and configuration settings.
-
-	// Cobra supports Persistent Flags which will work for this command
-	// and all subcommands, e.g.:
-	// updateCmd.PersistentFlags().String("foo", "", "A help for foo")
-
-	// Cobra supports local flags which will only run when this command
-	// is called directly, e.g.:
-	// updateCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
+	updateCmd.Flags().StringArrayVar(&varFlags, "var", nil, "KEY=VALUE to set or add (repeat --var for multiple variables)")
 }

@@ -30,4 +30,5 @@ var deleteCmd = &cobra.Command{
 		fmt.Printf("Context %q deleted.\n", name)
 		return nil
 	},
+	ValidArgsFunction: completeContextNames,
 }

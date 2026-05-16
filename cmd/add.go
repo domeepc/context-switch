@@ -19,7 +19,8 @@ Provide environment variables with --var KEY=VALUE (repeatable).
 
 Example:
   context-switch add staging --var DATABASE_URL=postgres://... --var API_KEY=abc`,
-	Args: cobra.ExactArgs(1),
+	Args:              cobra.ExactArgs(1),
+	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		name := args[0]
 

@@ -1,0 +1,64 @@
+version: 2
+
+project_name: context-switch
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: context-switch
+    main: .
+    binary: context-switch
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{.Tag}}
+    goos:
+      - linux
+      - windows
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    ignore:
+      - goos: windows
+        goarch: arm64
+
+archives:
+  - id: tarball
+    name_template: >-
+      {{ .ProjectName }}_
+      {{- .Tag }}_
+      {{- .Os }}_
+      {{- .Arch }}
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - README.md
+
+checksum:
+  algorithm: sha256
+  name_template: "{{ .ProjectName }}_{{ .Tag }}_checksums.txt"
+
+release:
+  draft: false
+  mode: replace
+  footer: |
+    ## Install
+
+    **Linux / macOS (tarball)**
+
+    Pick the archive for your OS and CPU, extract the `context-switch` binary, and put it on your `PATH`.
+
+    **One-liner (Linux x86_64/arm64, macOS x86_64/arm64)**
+
+    See [README](https://github.com/domeepc/context-switch#install-from-github-releases) for `scripts/install.sh`.
+
+changelog:
+  sort: asc
+  use: github-native
